@@ -1,0 +1,18 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mysql-pdb
+  namespace: mysql
+  labels:
+    app: mysql
+    component: pdb
+    database: mysql
+  annotations:
+    description: "PodDisruptionBudget para MySQL"
+    created-by: "Terraform"
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: mysql
+      component: database

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: mysql
+  labels:
+    app: mysql
+    component: pvc
+    database: mysql
+  annotations:
+    description: "PVC para MySQL"
+    created-by: "Terraform"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  storageClassName: managed-premium
+  volumeMode: Filesystem

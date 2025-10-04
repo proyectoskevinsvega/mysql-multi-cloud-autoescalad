@@ -1,0 +1,118 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+  namespace: mysql
+  labels:
+    app: mysql
+    component: cronjob
+    database: mysql
+  annotations:
+    description: "CronJob para backup de MySQL"
+    created-by: "Terraform"
+spec:
+  schedule: "0 2 * * *"  # Diario a las 2:00 AM
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: mysql
+            component: backup
+            database: mysql
+        spec:
+          serviceAccountName: mysql-sa
+          restartPolicy: OnFailure
+          containers:
+          - name: mysql-backup
+            image: mysql:8.0
+            command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              echo "Iniciando backup de MySQL..."
+              
+              # Variables
+              BACKUP_DATE=$(date +%Y%m%d_%H%M%S)
+              BACKUP_FILE="mysql_backup_${BACKUP_DATE}.sql"
+              BACKUP_PATH="/backup/${BACKUP_FILE}"
+              
+              # Crear directorio de backup
+              mkdir -p /backup
+              
+              # Realizar backup
+              mysqldump \
+                -h mysql.mysql.svc.cluster.local \
+                -u root \
+                -p${MYSQL_ROOT_PASSWORD} \
+                --single-transaction \
+                --routines \
+                --triggers \
+                --events \
+                --all-databases \
+                > ${BACKUP_PATH}
+              
+              # Comprimir backup
+              gzip ${BACKUP_PATH}
+              BACKUP_FILE="${BACKUP_FILE}.gz"
+              BACKUP_PATH="${BACKUP_PATH}.gz"
+              
+              # Subir a Azure Storage (si está configurado)
+              if [ -n "${STORAGE_ACCOUNT_NAME}" ] && [ -n "${STORAGE_ACCOUNT_KEY}" ]; then
+                echo "Subiendo backup a Azure Storage..."
+                az storage blob upload \
+                  --account-name ${STORAGE_ACCOUNT_NAME} \
+                  --account-key ${STORAGE_ACCOUNT_KEY} \
+                  --container-name ${STORAGE_CONTAINER} \
+                  --file ${BACKUP_PATH} \
+                  --name ${BACKUP_FILE}
+                echo "Backup subido exitosamente"
+              else
+                echo "Azure Storage no configurado, backup local guardado"
+              fi
+              
+              # Limpiar backups antiguos (más de 7 días)
+              find /backup -name "mysql_backup_*.sql.gz" -mtime +7 -delete
+              
+              echo "Backup completado: ${BACKUP_FILE}"
+            env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-root-password
+            - name: STORAGE_ACCOUNT_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-backup-secret
+                  key: storage-account-name
+                  optional: true
+            - name: STORAGE_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-backup-secret
+                  key: storage-account-key
+                  optional: true
+            - name: STORAGE_CONTAINER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-backup-secret
+                  key: storage-container
+                  optional: true
+            resources:
+              requests:
+                memory: "256Mi"
+                cpu: "100m"
+              limits:
+                memory: "512Mi"
+                cpu: "500m"
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backup
+          volumes:
+          - name: backup-storage
+            emptyDir: {}

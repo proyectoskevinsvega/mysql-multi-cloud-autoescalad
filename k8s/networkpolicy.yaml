@@ -1,0 +1,76 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-network-policy
+  namespace: mysql
+  labels:
+    app: mysql
+    component: networkpolicy
+    database: mysql
+  annotations:
+    description: "NetworkPolicy para MySQL"
+    created-by: "Terraform"
+spec:
+  podSelector:
+    matchLabels:
+      app: mysql
+      component: database
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Permitir tráfico desde el namespace mysql
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: mysql
+    ports:
+    - protocol: TCP
+      port: 3306
+  # Permitir tráfico desde el namespace default
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: default
+    ports:
+    - protocol: TCP
+      port: 3306
+  # Permitir tráfico desde el namespace kube-system (para monitoreo)
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: TCP
+      port: 3306
+  # Permitir tráfico desde el namespace monitoring
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+    ports:
+    - protocol: TCP
+      port: 3306
+  egress:
+  # Permitir tráfico DNS
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  # Permitir tráfico HTTP/HTTPS para descargas
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 80
+    - protocol: TCP
+      port: 443
+  # Permitir tráfico MySQL entre pods
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: mysql
+    ports:
+    - protocol: TCP
+      port: 3306

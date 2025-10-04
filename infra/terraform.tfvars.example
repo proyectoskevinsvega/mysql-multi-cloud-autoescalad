@@ -1,0 +1,189 @@
+# Archivo de ejemplo de variables para MySQL en AKS
+# Copia este archivo a terraform.tfvars y modifica los valores según tus necesidades
+
+# =============================================================================
+# CONFIGURACIÓN BÁSICA
+# =============================================================================
+
+# Nombre del proyecto
+project_name = "mysql-aks"
+
+# Entorno de despliegue (dev, staging, prod)
+environment = "prod"
+
+# Región de Azure donde desplegar
+location = "West Europe"
+
+# =============================================================================
+# CONFIGURACIÓN DE AKS
+# =============================================================================
+
+# Versión de Kubernetes
+kubernetes_version = "1.28"
+
+# Nodos del sistema
+system_node_count = 2
+system_node_size = "Standard_D2s_v3"
+
+# Zonas de disponibilidad
+availability_zones = ["1", "2", "3"]
+
+# =============================================================================
+# CONFIGURACIÓN DE MYSQL EN AKS
+# =============================================================================
+
+# Crear node pool dedicado para MySQL
+create_mysql_node_pool = true
+
+# Configuración de nodos para MySQL
+mysql_node_count = 2
+mysql_node_size = "Standard_D4s_v3"
+mysql_min_nodes = 1
+mysql_max_nodes = 5
+mysql_disk_size = 100
+
+# Configuración de MySQL
+mysql_replicas = 1
+mysql_memory_limit = "2Gi"
+mysql_memory_request = "1Gi"
+mysql_cpu_limit = "1000m"
+mysql_cpu_request = "500m"
+mysql_storage_class = "managed-premium"
+mysql_storage_size = "20Gi"
+
+# =============================================================================
+# CONFIGURACIÓN DE AZURE DATABASE FOR MYSQL (OPCIONAL)
+# =============================================================================
+
+# Crear Azure Database for MySQL
+create_mysql_db = false
+
+# Configuración de MySQL DB
+mysql_admin_username = "mysqladmin"
+mysql_admin_password = "YourSecurePassword123!"
+mysql_database_name = "mysql_db"
+mysql_version = "8.0.21"
+mysql_sku_name = "GP_Standard_D2ds_v4"
+mysql_zone = "1"
+mysql_high_availability = false
+mysql_backup_retention_days = 7
+mysql_geo_redundant_backup = false
+mysql_storage_size_gb = 20
+mysql_storage_iops = 360
+
+# =============================================================================
+# CONFIGURACIÓN DE AUTOESCALADO
+# =============================================================================
+
+# HPA para MySQL
+mysql_hpa_enabled = true
+mysql_hpa_min_replicas = 1
+mysql_hpa_max_replicas = 3
+mysql_hpa_cpu_threshold = 70
+mysql_hpa_memory_threshold = 80
+
+# VPA para MySQL
+mysql_vpa_enabled = true
+mysql_vpa_update_mode = "Auto"
+
+# =============================================================================
+# CONFIGURACIÓN DE BACKUP
+# =============================================================================
+
+# Backup automático
+mysql_backup_enabled = true
+mysql_backup_schedule = "0 2 * * *"
+mysql_backup_retention = 7
+backup_retention_days = 7
+
+# =============================================================================
+# CONFIGURACIÓN DE SEGURIDAD
+# =============================================================================
+
+# SSL y encriptación
+mysql_ssl_enabled = true
+mysql_encryption_enabled = true
+
+# =============================================================================
+# CONFIGURACIÓN DE PERFORMANCE
+# =============================================================================
+
+# Configuración de MySQL
+mysql_innodb_buffer_pool_size = "1G"
+mysql_max_connections = 100
+mysql_query_cache_size = "64M"
+mysql_tmp_table_size = "64M"
+mysql_max_heap_table_size = "64M"
+
+# =============================================================================
+# CONFIGURACIÓN DE MONITOREO
+# =============================================================================
+
+# Logs y alertas
+log_retention_days = 30
+enable_alerts = true
+alert_email = "admin@example.com"
+
+# =============================================================================
+# CONFIGURACIÓN DE RED
+# =============================================================================
+
+# Red virtual
+vnet_address_space = ["10.0.0.0/16"]
+subnet_address_prefix = "10.0.1.0/24"
+mysql_db_subnet_prefix = "10.0.2.0/24"
+
+# =============================================================================
+# CONFIGURACIÓN DE TAGS
+# =============================================================================
+
+# Tags adicionales
+additional_tags = {
+  Owner       = "DevOps Team"
+  CostCenter  = "IT"
+  Project     = "MySQL AKS"
+  Environment = "Production"
+  Database    = "MySQL"
+}
+
+# =============================================================================
+# CONFIGURACIÓN DE DNS
+# =============================================================================
+
+# DNS (opcional)
+dns_name = "mysql-aks"
+domain_name = "example.com"
+
+# =============================================================================
+# EJEMPLOS DE CONFIGURACIÓN POR ENTORNO
+# =============================================================================
+
+# DESARROLLO
+# system_node_count = 1
+# system_node_size = "Standard_B2s"
+# mysql_node_count = 1
+# mysql_node_size = "Standard_D2s_v3"
+# mysql_replicas = 1
+# mysql_hpa_max_replicas = 2
+# mysql_backup_enabled = false
+
+# STAGING
+# system_node_count = 2
+# system_node_size = "Standard_D2s_v3"
+# mysql_node_count = 2
+# mysql_node_size = "Standard_D4s_v3"
+# mysql_replicas = 1
+# mysql_hpa_max_replicas = 3
+# mysql_backup_enabled = true
+
+# PRODUCCIÓN
+# system_node_count = 3
+# system_node_size = "Standard_D4s_v3"
+# mysql_node_count = 3
+# mysql_node_size = "Standard_D8s_v3"
+# mysql_replicas = 2
+# mysql_hpa_max_replicas = 5
+# mysql_high_availability = true
+# mysql_backup_enabled = true
+# mysql_ssl_enabled = true
+# mysql_encryption_enabled = true

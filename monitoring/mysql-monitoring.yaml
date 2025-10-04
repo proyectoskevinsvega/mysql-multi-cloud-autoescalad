@@ -1,0 +1,676 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-monitoring-rules
+  namespace: monitoring
+  labels:
+    app: prometheus
+    component: rules
+    database: mysql
+  annotations:
+    description: "Reglas de monitoreo para MySQL"
+    created-by: "Terraform"
+data:
+  mysql-rules.yml: |
+    groups:
+    - name: mysql.rules
+      rules:
+      # Reglas de disponibilidad
+      - alert: MySQLDown
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          database: mysql
+        annotations:
+          summary: "MySQL está caído"
+          description: "MySQL ha estado caído por más de 1 minuto"
+          runbook_url: "https://github.com/prometheus/mysql_exporter/blob/master/README.md"
+      
+      - alert: MySQLConnectionFailed
+        expr: mysql_global_status_connection_errors_total > 10
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Errores de conexión a MySQL"
+          description: "MySQL ha tenido más de 10 errores de conexión en los últimos 5 minutos"
+      
+      # Reglas de performance
+      - alert: MySQLSlowQueries
+        expr: rate(mysql_global_status_slow_queries[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Consultas lentas en MySQL"
+          description: "MySQL está procesando más de 0.1 consultas lentas por segundo"
+      
+      - alert: MySQLHighCPUUsage
+        expr: rate(process_cpu_seconds_total{job="mysql"}[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Alto uso de CPU en MySQL"
+          description: "MySQL está usando más del 80% de CPU"
+      
+      - alert: MySQLHighMemoryUsage
+        expr: (process_resident_memory_bytes{job="mysql"} / 1024 / 1024 / 1024) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Alto uso de memoria en MySQL"
+          description: "MySQL está usando más de 1.5GB de memoria"
+      
+      # Reglas de conexiones
+      - alert: MySQLTooManyConnections
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas conexiones en MySQL"
+          description: "MySQL está usando más del 80% de sus conexiones máximas"
+      
+      - alert: MySQLConnectionAborted
+        expr: rate(mysql_global_status_aborted_connects[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Conexiones abortadas en MySQL"
+          description: "MySQL está abortando más de 0.1 conexiones por segundo"
+      
+      # Reglas de InnoDB
+      - alert: MySQLInnoDBBufferPoolHitRate
+        expr: (mysql_global_status_innodb_buffer_pool_read_requests - mysql_global_status_innodb_buffer_pool_reads) / mysql_global_status_innodb_buffer_pool_read_requests < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Baja tasa de acierto del buffer pool de InnoDB"
+          description: "La tasa de acierto del buffer pool de InnoDB es menor al 95%"
+      
+      - alert: MySQLInnoDBLogWaits
+        expr: rate(mysql_global_status_innodb_log_waits[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Esperas en el log de InnoDB"
+          description: "MySQL está esperando en el log de InnoDB más de 0.1 veces por segundo"
+      
+      - alert: MySQLInnoDBDeadlocks
+        expr: rate(mysql_global_status_innodb_deadlocks[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          database: mysql
+        annotations:
+          summary: "Deadlocks en InnoDB"
+          description: "MySQL está experimentando deadlocks en InnoDB"
+      
+      # Reglas de replicación
+      - alert: MySQLReplicationLag
+        expr: mysql_slave_lag_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Retraso en la replicación de MySQL"
+          description: "La replicación de MySQL está retrasada por más de 30 segundos"
+      
+      - alert: MySQLReplicationDown
+        expr: mysql_slave_running == 0
+        for: 1m
+        labels:
+          severity: critical
+          database: mysql
+        annotations:
+          summary: "Replicación de MySQL caída"
+          description: "La replicación de MySQL ha estado caída por más de 1 minuto"
+      
+      # Reglas de espacio en disco
+      - alert: MySQLDiskSpaceLow
+        expr: (mysql_global_status_innodb_data_file_size_bytes / 1024 / 1024 / 1024) > 18
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Poco espacio en disco para MySQL"
+          description: "MySQL está usando más de 18GB de espacio en disco"
+      
+      # Reglas de consultas
+      - alert: MySQLTooManyQueries
+        expr: rate(mysql_global_status_queries[5m]) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas consultas en MySQL"
+          description: "MySQL está procesando más de 1000 consultas por segundo"
+      
+      - alert: MySQLQueryCacheHitRate
+        expr: (mysql_global_status_qcache_hits / (mysql_global_status_qcache_hits + mysql_global_status_qcache_inserts)) < 0.8
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Baja tasa de acierto de la caché de consultas"
+          description: "La tasa de acierto de la caché de consultas es menor al 80%"
+      
+      # Reglas de locks
+      - alert: MySQLTableLocks
+        expr: rate(mysql_global_status_table_locks_waited[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Esperas en locks de tabla"
+          description: "MySQL está esperando en locks de tabla más de 0.1 veces por segundo"
+      
+      - alert: MySQLInnoDBRowLocks
+        expr: rate(mysql_global_status_innodb_row_lock_waits[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Esperas en locks de fila de InnoDB"
+          description: "MySQL está esperando en locks de fila de InnoDB más de 0.1 veces por segundo"
+      
+      # Reglas de threads
+      - alert: MySQLThreadsRunning
+        expr: mysql_global_status_threads_running > 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados threads ejecutándose en MySQL"
+          description: "MySQL tiene más de 50 threads ejecutándose"
+      
+      - alert: MySQLThreadsConnected
+        expr: mysql_global_status_threads_connected > 80
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados threads conectados en MySQL"
+          description: "MySQL tiene más de 80 threads conectados"
+      
+      # Reglas de binlog
+      - alert: MySQLBinlogSize
+        expr: mysql_global_status_binlog_cache_disk_use > 100
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño del binlog de MySQL"
+          description: "El binlog de MySQL está usando más de 100MB en disco"
+      
+      # Reglas de temporales
+      - alert: MySQLTempTables
+        expr: rate(mysql_global_status_created_tmp_tables[5m]) > 100
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas tablas temporales en MySQL"
+          description: "MySQL está creando más de 100 tablas temporales por segundo"
+      
+      - alert: MySQLTempDiskTables
+        expr: rate(mysql_global_status_created_tmp_disk_tables[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas tablas temporales en disco en MySQL"
+          description: "MySQL está creando más de 10 tablas temporales en disco por segundo"
+      
+      # Reglas de sort
+      - alert: MySQLSorts
+        expr: rate(mysql_global_status_sort_merge_passes[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados sorts en MySQL"
+          description: "MySQL está haciendo más de 10 sorts por segundo"
+      
+      # Reglas de select
+      - alert: MySQLSelectScan
+        expr: rate(mysql_global_status_select_scan[5m]) > 100
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados table scans en MySQL"
+          description: "MySQL está haciendo más de 100 table scans por segundo"
+      
+      # Reglas de insert
+      - alert: MySQLInsertSelect
+        expr: rate(mysql_global_status_insert_select[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados insert select en MySQL"
+          description: "MySQL está haciendo más de 50 insert select por segundo"
+      
+      # Reglas de update
+      - alert: MySQLUpdateSelect
+        expr: rate(mysql_global_status_update_select[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados update select en MySQL"
+          description: "MySQL está haciendo más de 50 update select por segundo"
+      
+      # Reglas de delete
+      - alert: MySQLDeleteSelect
+        expr: rate(mysql_global_status_delete_select[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados delete select en MySQL"
+          description: "MySQL está haciendo más de 50 delete select por segundo"
+      
+      # Reglas de replace
+      - alert: MySQLReplaceSelect
+        expr: rate(mysql_global_status_replace_select[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiados replace select en MySQL"
+          description: "MySQL está haciendo más de 50 replace select por segundo"
+      
+      # Reglas de handler
+      - alert: MySQLHandlerRead
+        expr: rate(mysql_global_status_handler_read_first[5m]) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas lecturas de handler en MySQL"
+          description: "MySQL está leyendo más de 1000 handlers por segundo"
+      
+      - alert: MySQLHandlerWrite
+        expr: rate(mysql_global_status_handler_write[5m]) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Demasiadas escrituras de handler en MySQL"
+          description: "MySQL está escribiendo más de 1000 handlers por segundo"
+      
+      # Reglas de key cache
+      - alert: MySQLKeyCacheHitRate
+        expr: (mysql_global_status_key_read_requests - mysql_global_status_key_reads) / mysql_global_status_key_read_requests < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Baja tasa de acierto de la caché de claves"
+          description: "La tasa de acierto de la caché de claves es menor al 95%"
+      
+      # Reglas de MyISAM
+      - alert: MySQLMyISAMKeyCacheHitRate
+        expr: (mysql_global_status_key_read_requests - mysql_global_status_key_reads) / mysql_global_status_key_read_requests < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Baja tasa de acierto de la caché de claves de MyISAM"
+          description: "La tasa de acierto de la caché de claves de MyISAM es menor al 95%"
+      
+      # Reglas de InnoDB log
+      - alert: MySQLInnoDBLogWaits
+        expr: rate(mysql_global_status_innodb_log_waits[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Esperas en el log de InnoDB"
+          description: "MySQL está esperando en el log de InnoDB más de 0.1 veces por segundo"
+      
+      # Reglas de InnoDB buffer pool
+      - alert: MySQLInnoDBBufferPoolPages
+        expr: mysql_global_status_innodb_buffer_pool_pages_free < 1000
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Pocas páginas libres en el buffer pool de InnoDB"
+          description: "El buffer pool de InnoDB tiene menos de 1000 páginas libres"
+      
+      # Reglas de InnoDB buffer pool hit rate
+      - alert: MySQLInnoDBBufferPoolHitRate
+        expr: (mysql_global_status_innodb_buffer_pool_read_requests - mysql_global_status_innodb_buffer_pool_reads) / mysql_global_status_innodb_buffer_pool_read_requests < 0.95
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Baja tasa de acierto del buffer pool de InnoDB"
+          description: "La tasa de acierto del buffer pool de InnoDB es menor al 95%"
+      
+      # Reglas de InnoDB buffer pool size
+      - alert: MySQLInnoDBBufferPoolSize
+        expr: mysql_global_variables_innodb_buffer_pool_size < 1073741824
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño del buffer pool de InnoDB"
+          description: "El buffer pool de InnoDB es menor a 1GB"
+      
+      # Reglas de InnoDB log file size
+      - alert: MySQLInnoDBLogFileSize
+        expr: mysql_global_variables_innodb_log_file_size < 268435456
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño del archivo de log de InnoDB"
+          description: "El archivo de log de InnoDB es menor a 256MB"
+      
+      # Reglas de InnoDB log buffer size
+      - alert: MySQLInnoDBLogBufferSize
+        expr: mysql_global_variables_innodb_log_buffer_size < 16777216
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño del buffer de log de InnoDB"
+          description: "El buffer de log de InnoDB es menor a 16MB"
+      
+      # Reglas de InnoDB flush log at trx commit
+      - alert: MySQLInnoDBFlushLogAtTrxCommit
+        expr: mysql_global_variables_innodb_flush_log_at_trx_commit != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Configuración de flush log de InnoDB"
+          description: "El flush log de InnoDB no está configurado para 1"
+      
+      # Reglas de InnoDB lock wait timeout
+      - alert: MySQLInnoDBLockWaitTimeout
+        expr: mysql_global_variables_innodb_lock_wait_timeout < 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Timeout de lock de InnoDB"
+          description: "El timeout de lock de InnoDB es menor a 50 segundos"
+      
+      # Reglas de InnoDB deadlock detect
+      - alert: MySQLInnoDBDeadlockDetect
+        expr: mysql_global_variables_innodb_deadlock_detect != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Detección de deadlock de InnoDB"
+          description: "La detección de deadlock de InnoDB no está habilitada"
+      
+      # Reglas de InnoDB purge threads
+      - alert: MySQLInnoDBPurgeThreads
+        expr: mysql_global_variables_innodb_purge_threads < 4
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Threads de purge de InnoDB"
+          description: "Los threads de purge de InnoDB son menores a 4"
+      
+      # Reglas de InnoDB read io threads
+      - alert: MySQLInnoDBReadIOThreads
+        expr: mysql_global_variables_innodb_read_io_threads < 4
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Threads de lectura de IO de InnoDB"
+          description: "Los threads de lectura de IO de InnoDB son menores a 4"
+      
+      # Reglas de InnoDB write io threads
+      - alert: MySQLInnoDBWriteIOThreads
+        expr: mysql_global_variables_innodb_write_io_threads < 4
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Threads de escritura de IO de InnoDB"
+          description: "Los threads de escritura de IO de InnoDB son menores a 4"
+      
+      # Reglas de InnoDB undo tablespaces
+      - alert: MySQLInnoDBUndoTablespaces
+        expr: mysql_global_variables_innodb_undo_tablespaces < 2
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tablespaces de undo de InnoDB"
+          description: "Los tablespaces de undo de InnoDB son menores a 2"
+      
+      # Reglas de InnoDB temp data file path
+      - alert: MySQLInnoDBTempDataFilePath
+        expr: mysql_global_variables_innodb_temp_data_file_path == ""
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Ruta del archivo de datos temporal de InnoDB"
+          description: "La ruta del archivo de datos temporal de InnoDB no está configurada"
+      
+      # Reglas de InnoDB doublewrite
+      - alert: MySQLInnoDBDoublewrite
+        expr: mysql_global_variables_innodb_doublewrite != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Doublewrite de InnoDB"
+          description: "El doublewrite de InnoDB no está habilitado"
+      
+      # Reglas de InnoDB checksum algorithm
+      - alert: MySQLInnoDBChecksumAlgorithm
+        expr: mysql_global_variables_innodb_checksum_algorithm != "crc32"
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Algoritmo de checksum de InnoDB"
+          description: "El algoritmo de checksum de InnoDB no es crc32"
+      
+      # Reglas de InnoDB compression level
+      - alert: MySQLInnoDBCompressionLevel
+        expr: mysql_global_variables_innodb_compression_level < 6
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Nivel de compresión de InnoDB"
+          description: "El nivel de compresión de InnoDB es menor a 6"
+      
+      # Reglas de InnoDB page size
+      - alert: MySQLInnoDBPageSize
+        expr: mysql_global_variables_innodb_page_size < 16384
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño de página de InnoDB"
+          description: "El tamaño de página de InnoDB es menor a 16384 bytes"
+      
+      # Reglas de InnoDB buffer pool instances
+      - alert: MySQLInnoDBBufferPoolInstances
+        expr: mysql_global_variables_innodb_buffer_pool_instances < 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Instancias del buffer pool de InnoDB"
+          description: "Las instancias del buffer pool de InnoDB son menores a 1"
+      
+      # Reglas de InnoDB adaptive hash index
+      - alert: MySQLInnoDBAdaptiveHashIndex
+        expr: mysql_global_variables_innodb_adaptive_hash_index != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Índice hash adaptativo de InnoDB"
+          description: "El índice hash adaptativo de InnoDB no está habilitado"
+      
+      # Reglas de InnoDB flush method
+      - alert: MySQLInnoDBFlushMethod
+        expr: mysql_global_variables_innodb_flush_method != "O_DIRECT"
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Método de flush de InnoDB"
+          description: "El método de flush de InnoDB no es O_DIRECT"
+      
+      # Reglas de InnoDB file per table
+      - alert: MySQLInnoDBFilePerTable
+        expr: mysql_global_variables_innodb_file_per_table != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Archivo por tabla de InnoDB"
+          description: "El archivo por tabla de InnoDB no está habilitado"
+      
+      # Reglas de InnoDB stats on metadata
+      - alert: MySQLInnoDBStatsOnMetadata
+        expr: mysql_global_variables_innodb_stats_on_metadata != 0
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Estadísticas en metadata de InnoDB"
+          description: "Las estadísticas en metadata de InnoDB están habilitadas"
+      
+      # Reglas de InnoDB stats persistent
+      - alert: MySQLInnoDBStatsPersistent
+        expr: mysql_global_variables_innodb_stats_persistent != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Estadísticas persistentes de InnoDB"
+          description: "Las estadísticas persistentes de InnoDB no están habilitadas"
+      
+      # Reglas de InnoDB stats auto recalc
+      - alert: MySQLInnoDBStatsAutoRecalc
+        expr: mysql_global_variables_innodb_stats_auto_recalc != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Recálculo automático de estadísticas de InnoDB"
+          description: "El recálculo automático de estadísticas de InnoDB no está habilitado"
+      
+      # Reglas de InnoDB monitor enable
+      - alert: MySQLInnoDBMonitorEnable
+        expr: mysql_global_variables_innodb_monitor_enable == ""
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Monitor de InnoDB"
+          description: "El monitor de InnoDB no está configurado"
+      
+      # Reglas de InnoDB lock wait timeout
+      - alert: MySQLInnoDBLockWaitTimeout
+        expr: mysql_global_variables_innodb_lock_wait_timeout < 50
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Timeout de lock de InnoDB"
+          description: "El timeout de lock de InnoDB es menor a 50 segundos"
+      
+      # Reglas de InnoDB deadlock detect
+      - alert: MySQLInnoDBDeadlockDetect
+        expr: mysql_global_variables_innodb_deadlock_detect != 1
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Detección de deadlock de InnoDB"
+          description: "La detección de deadlock de InnoDB no está habilitada"
+      
+      # Reglas de InnoDB purge batch size
+      - alert: MySQLInnoDBPurgeBatchSize
+        expr: mysql_global_variables_innodb_purge_batch_size < 300
+        for: 5m
+        labels:
+          severity: warning
+          database: mysql
+        annotations:
+          summary: "Tamaño de lote de purge de InnoDB"
+          description: "El tamaño de lote de purge de InnoDB es menor a 300"

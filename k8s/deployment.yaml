@@ -1,0 +1,184 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: mysql
+  labels:
+    app: mysql
+    component: database
+    database: mysql
+    version: "8.0"
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+    description: "Deployment de MySQL en AKS"
+    created-by: "Terraform"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+      component: database
+  template:
+    metadata:
+      labels:
+        app: mysql
+        component: database
+        database: mysql
+        version: "8.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3306"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: mysql-sa
+      nodeSelector:
+        mysql: "true"
+      tolerations:
+        - key: "mysql"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: mysql
+                operator: In
+                values:
+                - "true"
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mysql
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: mysql
+        image: mysql:8.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 3306
+          name: mysql
+          protocol: TCP
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: mysql-root-password
+        - name: MYSQL_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: mysql-database
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: mysql-user
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: mysql-password
+        - name: MYSQL_CHARSET
+          value: "utf8mb4"
+        - name: MYSQL_COLLATION
+          value: "utf8mb4_unicode_ci"
+        - name: MYSQL_INNODB_BUFFER_POOL_SIZE
+          value: "1G"
+        - name: MYSQL_MAX_CONNECTIONS
+          value: "100"
+        - name: MYSQL_QUERY_CACHE_SIZE
+          value: "64M"
+        - name: MYSQL_TMP_TABLE_SIZE
+          value: "64M"
+        - name: MYSQL_MAX_HEAP_TABLE_SIZE
+          value: "64M"
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          exec:
+            command:
+            - mysqladmin
+            - ping
+            - -h
+            - localhost
+            - -u
+            - root
+            - -p$(MYSQL_ROOT_PASSWORD)
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - mysqladmin
+            - ping
+            - -h
+            - localhost
+            - -u
+            - root
+            - -p$(MYSQL_ROOT_PASSWORD)
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          exec:
+            command:
+            - mysqladmin
+            - ping
+            - -h
+            - localhost
+            - -u
+            - root
+            - -p$(MYSQL_ROOT_PASSWORD)
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 10
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+        - name: mysql-config
+          mountPath: /etc/mysql/conf.d
+        - name: mysql-logs
+          mountPath: /var/log/mysql
+        - name: mysql-tmp
+          mountPath: /tmp
+        - name: mysql-ssl
+          mountPath: /etc/mysql/ssl
+          readOnly: true
+      volumes:
+      - name: mysql-data
+        persistentVolumeClaim:
+          claimName: mysql-pvc
+      - name: mysql-config
+        configMap:
+          name: mysql-config
+          items:
+          - key: my.cnf
+            path: my.cnf
+      - name: mysql-logs
+        emptyDir: {}
+      - name: mysql-tmp
+        emptyDir: {}
+      - name: mysql-ssl
+        secret:
+          secretName: mysql-ssl-secret
+          optional: true
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30

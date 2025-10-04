@@ -1,0 +1,97 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: mysql-hpa
+  namespace: mysql
+  labels:
+    app: mysql
+    component: hpa
+    database: mysql
+  annotations:
+    description: "HPA para MySQL"
+    created-by: "Terraform"
+    autoscaling.kubernetes.io/behavior: |
+      {
+        "scaleUp": {
+          "stabilizationWindowSeconds": 60,
+          "policies": [
+            {
+              "type": "Percent",
+              "value": 100,
+              "periodSeconds": 60
+            },
+            {
+              "type": "Pods",
+              "value": 1,
+              "periodSeconds": 60
+            }
+          ],
+          "selectPolicy": "Max"
+        },
+        "scaleDown": {
+          "stabilizationWindowSeconds": 300,
+          "policies": [
+            {
+              "type": "Percent",
+              "value": 10,
+              "periodSeconds": 60
+            }
+          ]
+        }
+      }
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: mysql
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+  # Métricas de CPU
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  # Métricas de memoria
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  # Métricas personalizadas (si están disponibles)
+  - type: Pods
+    pods:
+      metric:
+        name: mysql_connections_active
+      target:
+        type: AverageValue
+        averageValue: "50"
+  - type: Pods
+    pods:
+      metric:
+        name: mysql_queries_per_second
+      target:
+        type: AverageValue
+        averageValue: "100"
+  # Comportamiento de escalado
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 60
+      - type: Pods
+        value: 1
+        periodSeconds: 60
+      selectPolicy: Max
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
+      selectPolicy: Min
